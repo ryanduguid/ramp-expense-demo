@@ -8,7 +8,7 @@ The flow:
     Ramp transactions -> OA MCP (start -> get_skill) -> classify + apply rules -> verdict
 
 Live: set OA_MCP_TOKEN (+ RAMP_CLIENT_ID / RAMP_CLIENT_SECRET) to pull real
-transactions and verified rules instead of the bundled samples.
+transactions and live MCP rules instead of the bundled samples.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import sys
 
 import deductibility_check
 import ramp_client
-from oa_client import OAClient
+from oa_client import OAClient, format_trust
 
 STATUS = {"ok": "✅", "warn": "⚠️ ", "info": "ℹ️ "}
 
@@ -37,7 +37,7 @@ def run(source: str, oa: OAClient) -> None:
 
         v = deductibility_check.check(f, skill)
 
-        trust = f"tier {v.get('tier')}" + (f", signed off by {v['verifier']}" if v.get("verifier") else "")
+        trust = format_trust(v, live=oa.live)
         print(f"    OpenAccountants → {v.get('oa_skill_name') or 'deductibility rules'}  ({trust})")
         print(f"    {STATUS.get(v['status'], '')} {v['headline']}")
         print(f"       {v['detail']}")
@@ -47,7 +47,7 @@ def run(source: str, oa: OAClient) -> None:
 
 def main(argv: list[str]) -> int:
     oa = OAClient()
-    mode = "LIVE" if oa.live else "MOCK (set OA_MCP_TOKEN + RAMP creds to go live)"
+    mode = "LIVE" if oa.live else "MOCK (bundled sample fixture; set OA_MCP_TOKEN + RAMP creds for live MCP rules)"
     print(f"Ramp → OpenAccountants · expense-deductibility demo  [{mode}]")
 
     here = os.path.dirname(os.path.abspath(__file__))

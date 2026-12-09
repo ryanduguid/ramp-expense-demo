@@ -6,8 +6,10 @@ calls, so a token (OA_MCP_TOKEN) is needed for live mode. Without one, this
 client returns bundled sample responses that mirror the live shape so the demo
 runs end to end.
 
-  - start(intent, jurisdiction)  -> which verified skill governs the question
-  - get_skill(slug)              -> the deductibility rules + tier + named verifier
+  - start(intent, jurisdiction)  -> which skill governs the question
+  - get_skill(slug)              -> deductibility rules, tier, and per-skill approval metadata
+                                    (status: "approved" | "not_yet_approved", label,
+                                    and accountant object when approved)
 """
 
 from __future__ import annotations
@@ -65,9 +67,31 @@ class OAClient:
         return json.loads(text)
 
 
+def format_trust(meta: dict, *, live: bool) -> str:
+    """Format skill attribution, keeping sample fixtures separate from live approval."""
+    if not live:
+        return "bundled sample fixture, not accountant sign-off"
+    tier = meta.get("tier")
+    prefix = f"tier {tier}, " if tier is not None else ""
+    approval = meta.get("approval")
+    if isinstance(approval, dict) and approval.get("status") == "approved":
+        accountant = approval.get("accountant")
+        name = accountant.get("name") if isinstance(accountant, dict) else None
+        name = name.strip() if isinstance(name, str) else ""
+        if name:
+            return f"{prefix}approved by {name}"
+    return f"{prefix}live skill, not yet accountant-approved"
+
+
 # --- Bundled sample responses (mirror live MCP shape) ----------------------
-# Verifier names are the real OpenAccountants jurisdiction leads. Live, every
-# field here comes straight from get_skill.
+# Illustrative fixtures only — mock responses carry no accountant sign-off.
+# Live, every field (including per-skill approval metadata) comes from get_skill.
+
+_SAMPLE_APPROVAL = {
+    "status": "sample_fixture",
+    "label": "bundled sample fixture, not live accountant sign-off",
+    "accountant": None,
+}
 
 _MOCK_START = {
     "GB": {"jurisdiction": "GB", "skills_to_load": ["gb-expense-deductibility"],
@@ -85,7 +109,8 @@ _MOCK_SKILL = {
     "gb-expense-deductibility": {
         "slug": "gb-expense-deductibility",
         "name": "United Kingdom — expense deductibility & VAT recovery",
-        "jurisdiction": "GB", "tier": 1, "verifier": "James Power (UK lead)",
+        "jurisdiction": "GB", "tier": 1, "verifier": None,
+        "approval": dict(_SAMPLE_APPROVAL),
         "rules": {
             "client_entertainment": {"deductible": "no", "vat_recoverable": False,
                 "basis": "Client/business entertaining is not deductible for UK corporation tax (CTA 2009 s1298) and input VAT is blocked."},
@@ -100,7 +125,8 @@ _MOCK_SKILL = {
     "us-expense-deductibility": {
         "slug": "us-expense-deductibility",
         "name": "United States — business expense deductibility",
-        "jurisdiction": "US", "tier": 1, "verifier": "Amir Pelinkovic (US lead)",
+        "jurisdiction": "US", "tier": 1, "verifier": None,
+        "approval": dict(_SAMPLE_APPROVAL),
         "rules": {
             "client_meals": {"deductible": "partial", "deductible_pct": 0.5, "vat_recoverable": None,
                 "basis": "Business meals 50% deductible (IRC §274(n)); keep business-purpose documentation."},
@@ -114,7 +140,8 @@ _MOCK_SKILL = {
     },
     "_DEFAULT": {
         "slug": "expense-deductibility", "name": "Expense deductibility",
-        "jurisdiction": "EU", "tier": 2, "verifier": None, "rules": {},
+        "jurisdiction": "EU", "tier": 2, "verifier": None,
+        "approval": dict(_SAMPLE_APPROVAL), "rules": {},
         "source": "https://www.openaccountants.com/skills",
     },
 }
