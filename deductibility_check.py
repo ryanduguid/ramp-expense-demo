@@ -7,8 +7,8 @@ Two steps:
   2. check() looks up the rule and returns the verdict.
 
 DELIBERATE SIMPLIFICATION: covers the handful of categories the samples need.
-Production leans on the full OA skill + an agent step; the named-CPA sign-off is
-what makes the verdict relianceable.
+Production leans on the full OA skill + an agent step; inspect the live skill's
+approval metadata before relying on outputs.
 """
 
 from __future__ import annotations
@@ -67,6 +67,7 @@ def check(facts: dict, oa_skill: dict) -> dict:
         "oa_skill_name": oa_skill.get("name"),
         "tier": oa_skill.get("tier"),
         "verifier": oa_skill.get("verifier"),
+        "approval": oa_skill.get("approval"),
         "source": oa_skill.get("source"),
     }
     j = facts["jurisdiction"]
